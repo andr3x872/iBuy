@@ -1,13 +1,13 @@
-const CACHE_NAME = 'spese-pwa-v2';
+const CACHE_NAME = 'spese-pwa-v3';
 const ASSETS_TO_CACHE = [
-  './',
   './index.html',
   './style.css',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './icona.png'
 ];
 
-// Installazione e salvataggio in cache
+// Installazione: mette in cache tutti gli asset
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -16,27 +16,40 @@ self.addEventListener('install', event => {
   );
 });
 
-// Attivazione e pulizia cache vecchie
+// Attivazione: rimuove cache vecchie
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.map(key => {
-          if (key !== CACHE_NAME) return caches.delete(key);
-        })
-      );
-    })
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   );
-  return self.clients.claim();
 });
 
-// Intercettazione richieste di rete
+// Fetch: cache-first con fallback offline
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
   event.respondWith(
-    caches.match(event.request)
-      .then(cachedResponse => {
-        // Restituisce dalla cache se presente, altrimenti scarica da internet
-        return cachedResponse || fetch(event.request);
-      })
+    caches.match(event.request).then(cached => {
+      if (cached) return cached;
+
+      return fetch(event.request)
+        .then(response => {
+          // Cache runtime per risorse non previste
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => {
+          // Fallback: se è una navigazione offline, mostra index.html
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        });
+    })
   );
 });
