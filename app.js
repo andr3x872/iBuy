@@ -220,7 +220,7 @@ document.getElementById('csvFileInput').addEventListener('change', (e) => {
       if (!lines[i].trim()) continue;
       
       // Regex base per ignorare i ; dentro le virgolette
-      const cols = lines[i].split(/;(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(s => s.replace(/(^"\vert{}"$)/g, '').replace(/""/g, '"'));
+      const line = lines[i].trim(); if (!line) continue; const cols = line   .split(/;(?=(?:(?:[^"]*"){2})*[^"]*$)/)   .map(s => s.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
       
       if (cols.length >= 3) {
         expenses.push({
@@ -240,4 +240,45 @@ document.getElementById('csvFileInput').addEventListener('change', (e) => {
     e.target.value = ''; // Resetta l'input file
   };
   reader.readAsText(file);
+});
+
+// ==========================================
+// PWA: registrazione Service Worker
+// ==========================================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then(reg => console.log('✅ Service Worker registrato:', reg.scope))
+      .catch(err => console.error('❌ Errore Service Worker:', err));
+  });
+}
+
+// ==========================================
+// PWA: prompt di installazione
+// ==========================================
+let deferredPrompt = null;
+const btnInstall = document.getElementById('btnInstall');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (btnInstall) btnInstall.style.display = 'block';
+});
+
+if (btnInstall) {
+  btnInstall.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    console.log('Installazione:', outcome);
+    deferredPrompt = null;
+    btnInstall.style.display = 'none';
+  });
+}
+
+window.addEventListener('appinstalled', () => {
+  console.log('✅ PWA installata');
+  deferredPrompt = null;
+  if (btnInstall) btnInstall.style.display = 'none';
 });
